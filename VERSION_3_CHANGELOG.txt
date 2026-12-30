@@ -1,0 +1,56 @@
+BLOODCARE CSE447 - VERSION 3.0.0 CHANGELOG
+==========================================
+
+Security fixes:
+- Active key pointer now requires a valid HMAC; missing or invalid MACs are rejected.
+- Every key-version file now requires a valid HMAC and the expected wrapped-private-key format.
+- Root-vault HMAC is checked on every key access, including when operational keys are cached.
+- Operational key cache entries are associated with the authenticated on-disk MAC.
+- Automatic re-signing of missing active/key-version MACs was removed.
+- Legacy plaintext root private-key auto-migration was removed from normal application startup.
+- Key rotation validates active metadata and every retained version before changing the active key.
+- Session and OTP challenge records are verified at document-load time before updates can re-sign metadata.
+- Encrypted-document integrityMac is created during save without causing Mongoose pre-validation required-field failures.
+
+Request authorization fixes:
+- One shared status-transition policy is used by PATCH and PUT status endpoints.
+- Recipients can only cancel their own Pending requests.
+- Recipients cannot cancel Approved/Fulfilled requests or approve/fulfil requests.
+- Administrators can move Pending -> Approved/Cancelled and Approved -> Fulfilled/Cancelled.
+- Fulfilled and Cancelled are terminal states.
+- Request detail edits reject status fields and are limited to Pending requests.
+- Status-only legacy PATCH requests use the same policy; combined status + details updates are rejected.
+
+Functional integration fixes:
+- Profile editing supports blood group and synchronizes the donor profile.
+- Unchanged prefilled email does not incorrectly require the current password.
+- Profile changes refresh donor coordinates when location changes.
+- Partial donor profile updates preserve existing coordinates and last donation date.
+- Donor availability boolean is derived from the selected availability status.
+- Donation records validate dates, units and text; future donation dates are rejected.
+- Saving a donation updates donor lastDonationDate and availability to Donated Recently/unavailable.
+- Donor user donation count is updated with best-effort rollback if the write sequence fails.
+- Request and donation routes handle missing request bodies safely.
+
+Regression tests:
+- Added request status policy tests for owner isolation, admin transitions and terminal statuses.
+- Added missing-MAC tests for active pointer, key-version file and root vault while key material is cached.
+- Added source audit assertions for strict key metadata, request policy, Mongoose save-hook configuration, session/OTP load verification and profile/donation integration.
+
+Verification boundary:
+- RSA/ECC/PBKDF2/HMAC unit tests and source-level audits are run in the packaging environment.
+- JavaScript syntax checks are run for backend files and inline HTML scripts.
+- Live MongoDB, SMTP and complete browser end-to-end tests still need to be run on the user's computer.
+- This is an educational project, not production-grade medical data software.
+
+Additional integrity and setup hardening:
+- Encrypted documents now store integrityVersion 2; HMAC signs both field values and presence markers, so deleting optional encrypted fields is detectable.
+- Existing Version 2 records are authenticated with their original MAC format and upgraded only by the explicit backup-first migration command.
+- Migration mode refuses to re-sign records that already contain encrypted packets but have missing MACs.
+- Raw storage verification now requires integrityVersion 2.
+- Setup detects orphaned/partial key material and refuses to generate replacement secrets when the matching encrypted root vault or .env is missing.
+- Request records use optimistic concurrency so simultaneous stale status updates cannot overwrite each other.
+- Analytics and donation-history pages escape user-controlled content before inserting it into HTML.
+
+- Plaintext legacy database migration now requires the explicit --allow-legacy-plaintext flag; the normal Version 2 integrity upgrade does not enable plaintext compatibility.
+- Migration refuses to re-sign missing-MAC Version 3 documents, even if an attacker replaced ciphertext with plaintext.

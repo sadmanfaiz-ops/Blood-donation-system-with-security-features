@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BloodCare API Diagnostics</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body{font-family:Arial,sans-serif;background:#f5f5f5;color:#222}
+    main{max-width:900px;margin:48px auto;padding:24px}
+    .panel{background:#fff;border-radius:12px;padding:22px;margin:16px 0;box-shadow:0 4px 18px rgba(0,0,0,.07)}
+    button{padding:10px 16px;border:0;border-radius:6px;background:#c0392b;color:#fff;cursor:pointer;margin:4px}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f7f7;padding:14px;border-radius:8px}
+    .muted{color:#666}
+  </style>
+  <script>
+    const __bloodcareFetch=window.fetch.bind(window);
+    window.fetch=(input,init={})=>{
+      const headers=new Headers(init.headers||{});
+      headers.delete('Authorization');
+      return __bloodcareFetch(input,{...init,headers,credentials:'include'});
+    };
+  </script>
+</head>
+<body>
+<main>
+  <h1>BloodCare API Diagnostics</h1>
+  <p class="muted">This diagnostic page uses the active HttpOnly session cookie. It does not ask you to copy, paste or store authentication tokens.</p>
+  <div class="panel">
+    <h2>Connection checks</h2>
+    <button onclick="runCheck('/api/health','Health')">Check server health</button>
+    <button onclick="runCheck('/api/auth/me','Current session')">Check current login</button>
+    <button onclick="runCheck('/api/dashboard/user','User dashboard')">Check user dashboard access</button>
+    <button onclick="runCheck('/api/requests/my','My blood requests')">Check my requests access</button>
+    <button onclick="runCheck('/api/security/overview','Security dashboard (admin only)')">Check admin security access</button>
+    <pre id="diagnostic-output">Choose a check above. Sign in first for protected checks.</pre>
+  </div>
+  <div class="panel">
+    <h2>Authentication</h2>
+    <p>Sign in through the normal two-step login page, complete OTP verification, then return here.</p>
+    <button onclick="location.href='login.html'">Open login</button>
+    <button onclick="logout()">Log out</button>
+  </div>
+</main>
+<script>
+  async function runCheck(path,label){
+    const output=document.getElementById('diagnostic-output');
+    output.textContent=`Checking ${label}...`;
+    try{
+      const response=await fetch(path,{headers:{Accept:'application/json'}});
+      const text=await response.text();
+      let body=text;
+      try{body=JSON.stringify(JSON.parse(text),null,2);}catch{}
+      output.textContent=`${label}\nHTTP ${response.status} ${response.statusText}\n\n${body}`;
+    }catch(error){output.textContent=`${label}\nRequest failed: ${error.message}`;}
+  }
+  async function logout(){
+    try{await fetch('/api/auth/logout',{method:'POST'});}catch{}
+    location.href='login.html';
+  }
+</script>
+</body>
+</html>
