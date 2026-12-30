@@ -1,0 +1,59 @@
+BLOODCARE CSE447 - VERSION 2 CHANGELOG
+=====================================
+
+Version 2.0.0 includes these corrections over the previous corrected build:
+
+1. Cookie-only frontend authentication
+   - Removed sessionStorage token reads/writes.
+   - Removed Bearer Authorization headers from frontend API calls.
+   - All HTML fetch wrappers send same-origin requests with credentials included.
+   - Login creates the server-side session only after OTP verification.
+
+2. Emergency blood request workflow
+   - Added Edit action for Pending recipient requests.
+   - Added edit mode, Save Request Changes and Cancel Editing controls.
+   - Recipients may edit/cancel only their own Pending requests.
+   - Removed recipient-side Mark Fulfilled action.
+   - Admin can mark Approved requests as Fulfilled.
+   - User-provided request content is escaped before HTML rendering.
+   - Quantity maximum now matches API validation (20 units).
+
+3. Donor availability consistency
+   - Fixed the "Recently Donated" form option to submit "Donated Recently".
+   - API keeps availability boolean consistent with status.
+   - Avoids storing fake [0,0] geolocation when browser location is unavailable.
+   - Donor display escapes user-controlled text.
+
+4. Administrator workflow
+   - Reject Donor now sends the valid donor status "Rejected".
+   - Approved request table includes Mark Fulfilled action.
+   - Admin table user-controlled values are escaped.
+
+5. Additional frontend safety
+   - Profile, admin and map views escape user-controlled text before rendering.
+   - Map contact/request actions use data attributes and event listeners instead of
+     interpolating donor values into inline JavaScript.
+   - Replaced legacy bearer-token API test panel with cookie-session diagnostics.
+
+6. Regression verification
+   - Added source-audit assertions for cookie-only frontend authentication.
+   - Added checks for request editing and Pending-only ownership restrictions.
+   - Added checks for donor availability value consistency.
+   - Added checks for administrator donor rejection and request fulfillment.
+
+VERIFIED IN THE PACKAGING ENVIRONMENT
+-------------------------------------
+- npm test: passed (cryptographic unit tests and source/regression audit).
+- JavaScript source syntax: passed.
+- Inline HTML script syntax: passed (25 scripts).
+- ZIP integrity: checked after packaging.
+
+NOT CLAIMED AS VERIFIED
+-----------------------
+- Live MongoDB integration and raw storage verification.
+- Real SMTP delivery to a mailbox.
+- Full interactive browser workflows on the user's Windows computer.
+- Production deployment security.
+
+Run the manual end-to-end checklist in README_CSE447.md on the target computer.
+Do not use real donor/patient data; this is an educational lab implementation.

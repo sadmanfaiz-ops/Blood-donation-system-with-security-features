@@ -1,0 +1,99 @@
+BLOODCARE CSE447 - VERSION 3.0.0 TEST REPORT
+===============================================
+
+Source package: BloodCare-CSE447-Corrected-v2.zip
+Output package: BloodCare-CSE447-Version-3.zip
+
+AUTOMATED TESTS
+---------------
+Command:
+  npm test
+
+Result: PASS (exit code 0)
+
+Test suites:
+1. tests/security.test.js
+   - RSA-OAEP-SHA256 BigInt encryption/decryption and invalid-ciphertext rejection
+   - ECC-ElGamal secp256k1 BigInt encryption/decryption and point validation
+   - PBKDF2-HMAC-SHA256 matches the Node reference vector
+   - HMAC-SHA256 integrity and tamper detection
+   - Encrypted-schema fail-closed checks
+   - Integrity format 2 detects deletion of optional encrypted fields
+   - Migration mode refuses to re-sign already-encrypted records missing MACs
+   - Root-vault, active-pointer and key-version missing/tampered MAC rejection,
+     including while operational keys are cached
+   - Key rotation and old-version decryption
+
+2. tests/request-policy.test.js
+   - Recipient can cancel only own Pending requests
+   - Recipient cannot approve/fulfil or cancel Approved/Fulfilled requests
+   - Other recipients and donors cannot alter a request
+   - Administrator transitions are restricted to the explicit state machine
+   - Fulfilled and Cancelled are terminal
+   - Request edit permissions are checked
+
+3. tests/setup-guard.test.js
+   - Fresh setup creates an environment file
+   - Orphan key-version files, orphan active pointer and root vault without .env
+     stop setup instead of generating replacement secrets
+
+4. tests/source-audit.test.js
+   - RSA and ECC implementations are present
+   - No symmetric encryption API/algorithm use detected
+   - Cookie-only session frontend; no localStorage/sessionStorage token storage
+   - Request status routes share the central policy
+   - Profile, donor availability, donation and key metadata checks
+   - Mongoose encrypted-document integrity configuration
+
+SYNTAX CHECKS
+-------------
+- 40 JavaScript files: PASS
+- 25 inline HTML scripts: PASS
+- Syntax failures: 0
+
+PACKAGING
+---------
+- ZIP extraction/integrity: PASS
+- .env excluded: YES
+- .keys private key directory excluded: YES
+- node_modules excluded: YES
+
+NOT RUN IN THE PACKAGING ENVIRONMENT
+------------------------------------
+These require the user's local Windows environment and configured services:
+- Mongoose-backed live registration and CRUD against MongoDB
+- npm run verify:storage against the user's actual database
+- SMTP email delivery and real mailbox OTP verification
+- Full browser end-to-end testing for administrator, donor and recipient roles
+- Windows NTFS ACL verification for the .keys directory
+
+UPGRADE INSTRUCTIONS FOR AN EXISTING VERSION 2 INSTALLATION
+-----------------------------------------------------------
+1. Back up MongoDB.
+2. Back up the existing .env and .keys together.
+3. Extract Version 3 to a separate folder.
+4. Copy the matching .env and .keys from Version 2 into the Version 3 project root.
+5. Do NOT run npm run setup; do not generate replacement secrets.
+6. Run npm install.
+7. Start MongoDB.
+8. For a Version 2 encrypted database, run once after backup:
+     npm run migrate:encrypted -- --confirm
+   For the original plaintext legacy database, explicitly add:
+     npm run migrate:encrypted -- --confirm --allow-legacy-plaintext
+   Migration verifies valid Version 2 HMACs and upgrades records to integrity format 2.
+   It refuses to re-sign already-encrypted records with missing/invalid MACs.
+9. Run:
+     npm run verify:storage
+10. Run:
+     npm start
+11. Open http://localhost:1320
+
+For a new empty database, skip the migration step. Run npm run create-admin only
+if the administrator account does not already exist.
+
+IMPORTANT
+---------
+Passing automated tests and syntax checks does not prove the entire deployed
+application is error-free. Live MongoDB, SMTP, browser workflows and Windows
+file permissions still need to be tested. This is an educational CSE447 project,
+not a production medical-data system.

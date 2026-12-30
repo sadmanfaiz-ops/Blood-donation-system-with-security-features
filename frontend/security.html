@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Security Dashboard — BloodCare</title><link rel="stylesheet" href="css/style.css">
+<script>
+  // All authenticated API calls use the HttpOnly session cookie.
+  // Any legacy Authorization header is stripped before the request leaves the browser.
+  const __bloodcareFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    const headers = new Headers(init.headers || {});
+    headers.delete('Authorization');
+    return __bloodcareFetch(input, { ...init, headers, credentials: 'include' });
+  };
+</script>
+<style>.wrap{max-width:1000px;margin:110px auto 50px;padding:20px}.card{background:#fff;border-radius:12px;padding:22px;margin-bottom:18px;box-shadow:0 5px 24px #0001}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.stat{padding:16px;background:#f8f8f8;border-radius:8px}.stat strong{display:block;font-size:24px;color:#c0392b}.btn{padding:11px 16px;background:#c0392b;color:white;border:0;border-radius:6px;cursor:pointer;margin:5px}.notice{color:#777}.result{white-space:pre-wrap;background:#f8f8f8;padding:14px;border-radius:8px;overflow-wrap:anywhere}</style></head>
+<body><nav class="navbar"><div class="container"><a href="index.html" class="logo">🩸 BloodCare</a><div><a href="admin.html">Admin</a><a href="index.html">Home</a></div></div></nav>
+<main class="wrap"><h1>Security Management Dashboard</h1><p class="notice">Administrator-only view. The server enforces RBAC for every operation.</p>
+<section class="card"><h2>Security overview</h2><div class="stats" id="stats">Loading...</div></section>
+<section class="card"><h2>Active sessions</h2><div id="sessions">Loading sessions...</div></section><section class="card"><h2>Recent security events</h2><div id="events">Loading events...</div></section><section class="card"><h2>Cryptographic keys</h2><p id="key-status" class="notice">Loading key information...</p><button class="btn" id="public-keys">View public keys</button><button class="btn" id="rotate-keys">Rotate keys + re-encrypt records</button><pre class="result" id="output"></pre></section></main>
+<script>
+const API=location.origin+'/api',out=document.getElementById('output');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,options={}){const r=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});const d=await r.json();if(!r.ok)throw new Error(d.message||'Request failed');return d;}
+async function load(){
+ try{
+  const d=await api('/security/overview');
+  document.getElementById('stats').innerHTML=[['Users',d.users],['Donors',d.donors],['Requests',d.requests],['Active sessions',d.activeSessions],['Key versions',d.keyVersions]].map(x=>`<div class="stat"><strong>${x[1]}</strong>${x[0]}</div>`).join('');
+  const k=await api('/security/keys/status');
+  document.getElementById('key-status').textContent=`Active key version: ${k.activeVersion} · Algorithms: ${k.algorithms.join(', ')} · Operational private keys are RSA-wrapped outside MongoDB.`;
+  const sessions=await api('/security/sessions');
+  document.getElementById('sessions').innerHTML=sessions.length?sessions.map(x=>`<div class="result" style="margin:8px 0"><strong>${esc(x.user?.name||'Unknown user')}</strong> · ${esc(x.user?.email||'')} · expires ${esc(new Date(x.expiresAt).toLocaleString())}<br><button class="btn" onclick="revokeSession('${esc(x.id)}')">Revoke session</button></div>`).join(''):'No active sessions.';
+  const events=await api('/security/events');
+  document.getElementById('events').innerHTML=events.length?events.map(x=>`<div class="result" style="margin:8px 0"><strong>${esc(x.eventType)}</strong> · ${esc(new Date(x.timestamp).toLocaleString())} · ${esc(x.userId?.email||'System')}</div>`).join(''):'No security events recorded yet.';
+ }catch(e){document.getElementById('stats').textContent=e.message;document.getElementById('key-status').textContent='Administrator login required.';}
+}
+window.revokeSession=async id=>{try{await api('/security/sessions/'+encodeURIComponent(id)+'/revoke',{method:'POST',body:'{}'});load();}catch(e){out.textContent=e.message;}};
+document.getElementById('public-keys').onclick=async()=>{try{out.textContent=JSON.stringify(await api('/security/public-keys'),null,2);}catch(e){out.textContent=e.message;}};
+document.getElementById('rotate-keys').onclick=async()=>{if(!confirm('Rotate RSA/ECC keys and re-encrypt all stored encrypted records? Back up .keys first.'))return;try{out.textContent=JSON.stringify(await api('/security/keys/rotate',{method:'POST',body:'{}'}),null,2);load();}catch(e){out.textContent=e.message;}};
+load();
+</script></body></html>

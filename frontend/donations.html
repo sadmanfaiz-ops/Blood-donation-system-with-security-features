@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Donation History — BloodCare</title><link rel="stylesheet" href="css/style.css">
+<script>
+  // All authenticated API calls use the HttpOnly session cookie.
+  // Any legacy Authorization header is stripped before the request leaves the browser.
+  const __bloodcareFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    const headers = new Headers(init.headers || {});
+    headers.delete('Authorization');
+    return __bloodcareFetch(input, { ...init, headers, credentials: 'include' });
+  };
+</script>
+<style>
+.page-wrap{max-width:900px;margin:110px auto 50px;padding:20px}.panel{background:#fff;padding:24px;border-radius:12px;box-shadow:0 5px 24px #0001;margin-bottom:22px}.panel h2{color:#c0392b}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.grid input,.grid textarea{width:100%;padding:11px;border:1px solid #ddd;border-radius:6px}.btn{background:#c0392b;color:white;border:0;border-radius:6px;padding:12px 18px;cursor:pointer}.record{padding:14px;border-bottom:1px solid #eee}.muted{color:#777}
+</style></head>
+<body>
+<nav class="navbar"><div class="container"><a href="index.html" class="logo">🩸 BloodCare</a><div><a href="profile.html">Profile</a><a href="index.html">Home</a></div></div></nav>
+<main class="page-wrap">
+<section class="panel"><h2>Record a blood donation</h2><p class="muted">Donors can add their own donation records. Sensitive record details are encrypted before MongoDB storage.</p>
+<form id="donation-form"><div class="grid"><input id="donation-date" type="date" required><input id="donation-units" type="number" min="1" max="5" value="1" required><input id="donation-location" placeholder="Donation centre / hospital" required></div><p><textarea id="donation-notes" placeholder="Optional notes" rows="3" style="width:100%;padding:11px"></textarea></p><button class="btn">Save donation</button></form><p id="message"></p></section>
+<section class="panel"><h2>My donation history</h2><div id="records" class="muted">Loading...</div></section>
+</main>
+<script>
+const API=location.origin+'/api';
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+async function load(){const box=document.getElementById('records');try{const r=await fetch(API+'/donations/my');const d=await r.json();if(!r.ok)throw new Error(d.message||'Could not load records');box.innerHTML=d.length?d.map(x=>`<div class="record"><strong>${new Date(x.donationDate).toLocaleDateString()}</strong> · ${x.units} unit(s)<div>${escapeHtml(x.location||'')}</div><small>${escapeHtml(x.notes||'')}</small></div>`).join(''):'No donation records yet.';}catch(e){box.textContent=e.message;}}
+document.getElementById('donation-form').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('message');try{const r=await fetch(API+'/donations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({donationDate:document.getElementById('donation-date').value,units:document.getElementById('donation-units').value,location:document.getElementById('donation-location').value,notes:document.getElementById('donation-notes').value})});const d=await r.json();if(!r.ok)throw new Error(d.message||'Could not save');m.textContent='Donation record saved.';e.target.reset();load();}catch(err){m.textContent=err.message;}});
+load();
+</script></body></html>
